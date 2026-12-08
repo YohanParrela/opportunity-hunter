@@ -1,0 +1,31 @@
+{
+  "title": "Opportunity Hunter - Weekly Report",
+  "version": "1.0.0",
+  "schedule": {
+    "kind": "weekly",
+    "weekday": 0,
+    "time": "18:00",
+    "timezone": "<YOUR_TIMEZONE>"
+  },
+  "placeholders": {
+    "NEXUS_AGENT_ID": "<AGENT_ID_NEXUS>",
+    "ATLAS_AGENT_ID": "<AGENT_ID_ATLAS>",
+    "CHANNEL_ID": "<OPENBOT_CHANNEL_ID>",
+    "SHARED_DIR": "<OPENBOT_SHARED_DIR>/opportunity-hunter"
+  },
+  "topology": {
+    "nodes": [
+      { "id": "trigger", "kind": "trigger", "mode": "schedule" },
+      { "id": "nexus_weekly_sql", "kind": "agent", "agent": "<AGENT_ID_NEXUS>", "role": "Historical SQLite Aggregation (is_test = 0, last 7 days)" },
+      { "id": "atlas_weekly_report", "kind": "agent", "agent": "<AGENT_ID_ATLAS>", "role": "8-Section Strategic Weekly Report & Persistence" },
+      { "id": "channel_post", "kind": "output", "target": "chat-channel", "channelId": "<OPENBOT_CHANNEL_ID>" },
+      { "id": "notify", "kind": "output", "target": "notify" }
+    ],
+    "edges": [
+      { "from": "trigger", "to": "nexus_weekly_sql" },
+      { "from": "nexus_weekly_sql", "to": "atlas_weekly_report" },
+      { "from": "atlas_weekly_report", "to": "channel_post" },
+      { "from": "atlas_weekly_report", "to": "notify" }
+    ]
+  }
+}

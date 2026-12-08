@@ -1,0 +1,52 @@
+{
+  "title": "Opportunity Hunter - Daily Radar",
+  "version": "1.2.0",
+  "schedule": {
+    "kind": "daily",
+    "time": "08:00",
+    "timezone": "<YOUR_TIMEZONE>"
+  },
+  "placeholders": {
+    "ATLAS_AGENT_ID": "<AGENT_ID_ATLAS>",
+    "SCOUT_AGENT_ID": "<AGENT_ID_SCOUT>",
+    "PULSE_AGENT_ID": "<AGENT_ID_PULSE>",
+    "MIDAS_AGENT_ID": "<AGENT_ID_MIDAS>",
+    "FORGE_AGENT_ID": "<AGENT_ID_FORGE>",
+    "NEXUS_AGENT_ID": "<AGENT_ID_NEXUS>",
+    "CHANNEL_ID": "<OPENBOT_CHANNEL_ID>",
+    "SHARED_DIR": "<OPENBOT_SHARED_DIR>/opportunity-hunter"
+  },
+  "topology": {
+    "nodes": [
+      { "id": "trigger", "kind": "trigger", "mode": "schedule" },
+      { "id": "atlas_plan", "kind": "agent", "agent": "<AGENT_ID_ATLAS>", "role": "Mission Planning" },
+      { "id": "scout", "kind": "agent", "agent": "<AGENT_ID_SCOUT>", "role": "Career Intelligence (parallel)" },
+      { "id": "pulse", "kind": "agent", "agent": "<AGENT_ID_PULSE>", "role": "Tech Intelligence (parallel)" },
+      { "id": "midas", "kind": "agent", "agent": "<AGENT_ID_MIDAS>", "role": "Business Intelligence (parallel)" },
+      { "id": "forge", "kind": "agent", "agent": "<AGENT_ID_FORGE>", "role": "Growth Intelligence (parallel)" },
+      { "id": "nexus_consolidate", "kind": "agent", "agent": "<AGENT_ID_NEXUS>", "role": "Deduplication, Scoring, Personalization, Accounting Invariant" },
+      { "id": "atlas_audit", "kind": "agent", "agent": "<AGENT_ID_ATLAS>", "role": "Guardrail Audit & 10-Section Report" },
+      { "id": "nexus_persist", "kind": "agent", "agent": "<AGENT_ID_NEXUS>", "role": "SQLite Persistence, Markdown/JSON Export & Dashboard Auto-Refresh" },
+      { "id": "delivery_gate", "kind": "condition", "check": "storage_ok = yes and new_count > 0" },
+      { "id": "notify", "kind": "output", "target": "notify" },
+      { "id": "channel_post", "kind": "output", "target": "chat-channel", "channelId": "<OPENBOT_CHANNEL_ID>" }
+    ],
+    "edges": [
+      { "from": "trigger", "to": "atlas_plan" },
+      { "from": "atlas_plan", "to": "scout" },
+      { "from": "atlas_plan", "to": "pulse" },
+      { "from": "atlas_plan", "to": "midas" },
+      { "from": "atlas_plan", "to": "forge" },
+      { "from": "atlas_plan", "to": "nexus_consolidate" },
+      { "from": "scout", "to": "nexus_consolidate" },
+      { "from": "pulse", "to": "nexus_consolidate" },
+      { "from": "midas", "to": "nexus_consolidate" },
+      { "from": "forge", "to": "nexus_consolidate" },
+      { "from": "nexus_consolidate", "to": "atlas_audit" },
+      { "from": "atlas_audit", "to": "nexus_persist" },
+      { "from": "nexus_persist", "to": "delivery_gate" },
+      { "from": "delivery_gate", "to": "notify", "branch": "yes" },
+      { "from": "delivery_gate", "to": "channel_post", "branch": "yes" }
+    ]
+  }
+}

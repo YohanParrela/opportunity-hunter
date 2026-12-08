@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Opportunity Hunter v1.2 — Central de Inteligência</title>
+  <style>
+    :root { --bg:#090d16; --side:#0f172a; --card:#131c31; --border:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
+    * { box-sizing:border-box; font-family:Inter,system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); display:flex; min-height:100vh; }
+    aside { width:230px; background:var(--side); border-right:1px solid var(--border); padding:20px 14px; display:flex; flex-direction:column; gap:6px; flex-shrink:0; }
+    .brand { font-weight:700; font-size:1.05rem; margin-bottom:14px; padding:0 10px; color:var(--accent); }
+    .nav-btn { background:transparent; border:none; color:var(--muted); text-align:left; padding:9px 12px; border-radius:8px; cursor:pointer; font-size:0.9rem; }
+    .nav-btn:hover, .nav-btn.active { background:#1e293b; color:var(--text); }
+    main { flex:1; padding:24px; overflow:auto; }
+    .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; }
+    .status-pill { display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card); margin-top:6px; }
+    .status-pill.ok { border-color:#22c55e66; color:var(--ok); }
+    .status-pill.warn { border-color:#f59e0b66; color:var(--warn); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:20px; }
+    .kpi { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; }
+    .kpi .v { font-size:1.55rem; font-weight:700; color:var(--accent); }
+    .kpi .l { font-size:0.8rem; color:var(--muted); margin-top:4px; }
+    .bar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    input, select, button { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 11px; font-size:0.88rem; }
+    button { cursor:pointer; }
+    button.on { border-color:var(--accent); color:var(--accent); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px; }
+    .row { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+    .badge { font-size:0.74rem; padding:2px 8px; border-radius:999px; background:#38bdf822; color:var(--accent); border:1px solid #38bdf844; }
+    .score { font-weight:700; color:var(--ok); }
+    .meta { color:var(--muted); font-size:0.82rem; margin:6px 0; }
+    .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .actions button { padding:4px 9px; font-size:0.78rem; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    table { width:100%; border-collapse:collapse; font-size:0.86rem; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--border); }
+    @media (max-width:800px) { body { flex-direction:column; } aside { width:100%; flex-direction:row; overflow:auto; } }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">Opportunity Hunter v1.2</div>
+    <button class="nav-btn active" onclick="go('overview',this)">Visão geral</button>
+    <button class="nav-btn" onclick="go('career',this)">Carreira</button>
+    <button class="nav-btn" onclick="go('tech',this)">Tecnologia</button>
+    <button class="nav-btn" onclick="go('business',this)">Negócios</button>
+    <button class="nav-btn" onclick="go('growth',this)">Formação</button>
+    <button class="nav-btn" onclick="go('favorites',this)">Favoritos</button>
+    <button class="nav-btn" onclick="go('history',this)">Histórico</button>
+    <button class="nav-btn" onclick="go('agents',this)">Agentes</button>
+    <button class="nav-btn" onclick="go('settings',this)">Configurações</button>
+  </aside>
+  <main>
+    <div class="top">
+      <div>
+        <h1 id="pageTitle" style="margin:0;font-size:1.35rem;">Visão geral</h1>
+        <div class="meta" id="subLine">Carregando dados...</div>
+        <div id="syncBadge" class="status-pill ok">Sincronizado com SQLite</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button onclick="exportFeedbackJSON()" title="Exporta seu feedback em JSON validado para sincronizar com o SQLite via Atlas/Nexus">Exportar Feedback (JSON)</button>
+        <button onclick="document.getElementById('fbImportInput').click()" title="Importa um arquivo oh-feedback-export.json validado">Importar Feedback (JSON)</button>
+        <input type="file" id="fbImportInput" accept=".json" style="display:none;" />
+        <button onclick="document.getElementById('dataImportInput').click()" title="Carregar outro latest.json">Carregar Dados (JSON)</button>
+        <input type="file" id="dataImportInput" accept=".json" style="display:none;" />
+      </div>
+    </div>
+    <div id="content"></div>
+  </main>
+
+  <script src="dashboard-data.js"></script>
+  <script>
+    let data = window.OH_DATA || { opportunities:[], executions:[], agents:[], preferences:{}, metrics:{}, feedback_from_db:{} };
+    let page = "overview";
+    const FB_KEY = "oh_v12_feedback";
+    const LEGACY_FB_KEY = "oh_v11_feedback";
+
+    function normalizeItem(id, raw) {
+      const vote = (raw?.vote === "up" || raw?.vote === "down") ? raw.vote : null;
+      const appStatus = ["none","applied","interview","rejected","offer"].includes(raw?.application_status)
+        ? raw.application_status
+        : (raw?.applied ? "applied" : "none");
+      return {
+        opportunity_id: String(id),
+        vote,
+        is_favorite: Boolean(raw?.is_favorite ?? raw?.fav ?? false),
+        is_viewed: Boolean(raw?.is_viewed ?? raw?.viewed ?? false),
+        application_status: appStatus,
+        comment: String(raw?.comment || "").slice(0, 500),
+        updated_at: raw?.updated_at || new Date().toISOString()
+      };
+    }
+
+    function migrateAndMergeFeedback() {
+      const dbMap = data.feedback_from_db || {};
+      let localMap = {};
+      try {
+        const raw12 = localStorage.getItem(FB_KEY);
+        const raw11 = localStorage.getItem(LEGACY_FB_KEY);
+        if (raw12) localMap = JSON.parse(raw12);
+        else if (raw11) localMap = JSON.parse(raw11);
+      } catch { localMap = {}; }
+
+      const merged = {};
+      const ids = new Set([...Object.keys(dbMap), ...Object.keys(localMap)]);
+      ids.forEach(id => {
+        const d = dbMap[id] ? normalizeItem(id, dbMap[id]) : null;
+        const l = localMap[id] ? normalizeItem(id, localMap[id]) : null;
+        if (d && l) {
+          merged[id] = (new Date(l.updated_at) >= new Date(d.updated_at)) ? l : d;
+        } else {
+          merged[id] = l || d;
+        }
+      });
+      localStorage.setItem(FB_KEY, JSON.stringify(merged));
+      return merged;
+    }
+
+    const getFb = () => {
+      try { return JSON.parse(localStorage.getItem(FB_KEY) || "{}"); }
+      catch { return {}; }
+    };
+
+    const setFb = (id, patch) => {
+      const all = getFb();
+      const cur = normalizeItem(id, all[id] || {});
+      all[id] = normalizeItem(id, { ...cur, ...patch, updated_at: new Date().toISOString() });
+      localStorage.setItem(FB_KEY, JSON.stringify(all));
+      render();
+    };
+
+    function countPendingSync() {
+      const localMap = getFb();
+      const dbMap = data.feedback_from_db || {};
+      let pending = 0;
+      Object.keys(localMap).forEach(id => {
+        const l = normalizeItem(id, localMap[id]);
+        const d = dbMap[id] ? normalizeItem(id, dbMap[id]) : null;
+        if (!d || l.vote !== d.vote || l.is_favorite !== d.is_favorite || l.is_viewed !== d.is_viewed || l.application_status !== d.application_status || l.comment !== d.comment) {
+          pending++;
+        }
+      });
+      return pending;
+    }
+
+    function go(p, btn) {
+      page = p;
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const titles = { overview:"Visão geral", career:"Carreira", tech:"Tecnologia", business:"Negócios", growth:"Formação", favorites:"Favoritos", history:"Histórico de Execuções", agents:"Agentes (Gemini)", settings:"Configurações" };
+      document.getElementById("pageTitle").textContent = titles[p] || p;
+      render();
+    }
+
+    function renderOppList(items) {
+      const fb = getFb();
+      if (!items.length) return '<div class="card meta">Nenhuma oportunidade encontrada.</div>';
+      return items.map(o => {
+        const f = normalizeItem(o.id, fb[o.id] || {});
+        const scoreLabel = (o.personalized_score != null && o.personalized_score !== o.relevance_score)
+          ? `${o.personalized_score} pts (obj: ${o.relevance_score})`
+          : `${o.relevance_score ?? "—"} pts`;
+        return `<div class="card">
+          <div class="row">
+            <div><span class="badge">${o.category}</span> <strong>${o.title}</strong></div>
+            <div class="score">${scoreLabel}</div>
+          </div>
+          <div class="meta">${o.organization || "—"} | ${o.discovered_at || "—"} | ${(o.technologies || []).join(", ")}</div>
+          <div class="meta"><a href="${o.url}" target="_blank" rel="noopener noreferrer">Abrir fonte original ↗</a></div>
+          <div class="actions">
+            <button class="${f.is_favorite ? "on" : ""}" onclick="setFb('${o.id}',{is_favorite:${!f.is_favorite}})">${f.is_favorite ? "★ Favorito" : "☆ Favoritar"}</button>
+            <button class="${f.vote==='up' ? "on" : ""}" onclick="setFb('${o.id}',{vote:${f.vote==='up'?'null':"'up'"}})">👍 Relevante</button>
+            <button class="${f.vote==='down' ? "on" : ""}" onclick="setFb('${o.id}',{vote:${f.vote==='down'?'null':"'down'"}})">👎 Irrelevante</button>
+            <button class="${f.is_viewed ? "on" : ""}" onclick="setFb('${o.id}',{is_viewed:${!f.is_viewed}})">${f.is_viewed ? "👁 Visualizada" : "Marcar vista"}</button>
+            ${o.category === "job" ? `<button class="${f.application_status==='applied' ? "on" : ""}" onclick="setFb('${o.id}',{application_status:'${f.application_status==='applied'?'none':'applied'}'})">${f.application_status==='applied' ? "✓ Candidatura feita" : "Marcar candidatura"}</button>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function render() {
+      const pending = countPendingSync();
+      document.getElementById("subLine").textContent = `Execução real: ${data.execution_id || "—"} | Última atualização: ${data.updated_at || "—"} | Feedback SQLite: ${data.feedback_synced_at || "—"}`;
+      const badge = document.getElementById("syncBadge");
+      if (pending === 0) {
+        badge.className = "status-pill ok";
+        badge.textContent = "● Sincronizado com SQLite (0 alterações locais pendentes)";
+      } else {
+        badge.className = "status-pill warn";
+        badge.textContent = `● ${pending} alteração(ões) local(is) pendente(s) — clique em Exportar Feedback (JSON) para sincronizar`;
+      }
+
+      const el = document.getElementById("content");
+      const opps = data.opportunities || [];
+      const fb = getFb();
+
+      if (page === "overview") {
+        const favCount = opps.filter(o => fb[o.id]?.is_favorite).length;
+        const cats = {};
+        opps.forEach(o => cats[o.category] = (cats[o.category] || 0) + 1);
+        const catBars = Object.entries(cats).map(([c,n]) => `<div style="margin:6px 0;"><span class="badge">${c}</span> ${"█".repeat(n)} <strong>${n}</strong></div>`).join("");
+        el.innerHTML = `
+          <div class="kpis">
+            <div class="kpi"><div class="v">${opps.length}</div><div class="l">Oportunidades reais</div></div>
+            <div class="kpi"><div class="v">${opps.filter(o=>o.category==='job').length}</div><div class="l">Vagas prioritárias</div></div>
+            <div class="kpi"><div class="v">${favCount}</div><div class="l">Favoritas</div></div>
+            <div class="kpi"><div class="v">${data.metrics?.verified_links_pct ?? 100}%</div><div class="l">Links verificados</div></div>
+          </div>
+          <div class="card"><h3 style="margin-top:0;">Distribuição por Categoria</h3>${catBars}</div>
+          <div class="bar"><input id="q" placeholder="Buscar em todas as oportunidades..." oninput="filterOverview()" style="flex:1;" /></div>
+          <div id="ovList">${renderOppList(opps)}</div>`;
+      } else if (["career","tech","business","growth","favorites"].includes(page)) {
+        const map = { career:["job"], tech:["news","technology"], business:["business"], growth:["hackathon","course","open_source"] };
+        const filtered = page === "favorites" ? opps.filter(o => fb[o.id]?.is_favorite) : opps.filter(o => map[page].includes(o.category));
+        el.innerHTML = renderOppList(filtered);
+      } else if (page === "history") {
+        const rows = (data.executions || []).map(e => `<tr><td>${e.execution_id}</td><td>${e.run_mode}</td><td>${e.status}</td><td>${e.collected}</td><td>${e.duplicate}</td><td>${e.rejected}</td><td>${e.approved}</td><td>${e.date}</td></tr>`).join("");
+        el.innerHTML = `<div class="card"><table><thead><tr><th>Execução</th><th>Modo</th><th>Status</th><th>Coletadas</th><th>Duplicadas</th><th>Descartadas</th><th>Aprovadas</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      } else if (page === "agents") {
+        const rows = (data.agents || []).map(a => `<tr><td><strong>${a.name}</strong></td><td>${a.role}</td><td>${a.model}</td><td>${a.status}</td><td>${(a.skills||[]).join(", ")}</td></tr>`).join("");
+        el.innerHTML = `<div class="card"><table><thead><tr><th>Agente</th><th>Função</th><th>Modelo</th><th>Status</th><th>Skills instaladas</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      } else if (page === "settings") {
+        const rows = Object.entries(data.preferences || {}).map(([k,v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join("");
+        el.innerHTML = `<div class="card"><table><thead><tr><th>Preferência</th><th>Valor persistido (oh_user_preferences)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      }
+    }
+
+    window.filterOverview = () => {
+      const q = (document.getElementById("q")?.value || "").toLowerCase();
+      const filtered = (data.opportunities || []).filter(o => JSON.stringify(o).toLowerCase().includes(q));
+      document.getElementById("ovList").innerHTML = renderOppList(filtered);
+    };
+
+    window.exportFeedbackJSON = () => {
+      const fb = getFb();
+      const payload = {
+        schema: "oh_feedback_v1.2",
+        exported_at: new Date().toISOString(),
+        items: Object.entries(fb).map(([id, item]) => normalizeItem(id, item))
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "oh-feedback-export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById("fbImportInput").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          if (parsed.schema !== "oh_feedback_v1.2" || !Array.isArray(parsed.items)) {
+            throw new Error("Schema inválido. Esperado oh_feedback_v1.2 com array 'items'.");
+          }
+          const cur = getFb();
+          parsed.items.forEach(item => {
+            if (!item.opportunity_id || !/^[a-zA-Z0-9_\-]{6,120}$/.test(item.opportunity_id)) return;
+            const norm = normalizeItem(item.opportunity_id, item);
+            if (!cur[norm.opportunity_id] || new Date(norm.updated_at) >= new Date(cur[norm.opportunity_id].updated_at)) {
+              cur[norm.opportunity_id] = norm;
+            }
+          });
+          localStorage.setItem(FB_KEY, JSON.stringify(cur));
+          render();
+          alert(`Feedback importado e validado com sucesso (${parsed.items.length} item(ns)).`);
+        } catch(err) {
+          alert("Erro ao validar JSON de feedback: " + err.message);
+        }
+      };
+      r.readAsText(f);
+      e.target.value = "";
+    });
+
+    document.getElementById("dataImportInput").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          data = { ...data, ...parsed };
+          migrateAndMergeFeedback();
+          render();
+        } catch(err) { alert("Erro JSON: " + err.message); }
+      };
+      r.readAsText(f);
+      e.target.value = "";
+    });
+
+    migrateAndMergeFeedback();
+    render();
+  </script>
+</body>
+</html>
