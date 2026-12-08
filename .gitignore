@@ -1,0 +1,34 @@
+# Databases and personal state
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Secrets, credentials, and environment files
+.env
+.env.*
+*.key
+*.pem
+*.p12
+credentials.json
+cookies.json
+session*.json
+
+# Personal reports, exports, and logs
+reports/
+latest.md
+latest.json
+oh-feedback-export.json
+*.log
+logs/
+backups/
+scratch/
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
