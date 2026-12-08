@@ -1,0 +1,24 @@
+{
+  "schema": "oh_feedback_v1.2",
+  "exported_at": "2026-12-08T08:10:00-03:00",
+  "items": [
+    {
+      "opportunity_id": "oh_demo_os_1",
+      "vote": "up",
+      "is_favorite": true,
+      "is_viewed": true,
+      "application_status": "none",
+      "comment": "Great starter architecture for multi-agent apps",
+      "updated_at": "2026-12-08T08:02:00-03:00"
+    },
+    {
+      "opportunity_id": "oh_demo_job_1",
+      "vote": "up",
+      "is_favorite": true,
+      "is_viewed": true,
+      "application_status": "applied",
+      "comment": "Strong stack alignment",
+      "updated_at": "2026-12-08T08:09:00-03:00"
+    }
+  ]
+}
