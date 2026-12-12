@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS oh_opportunities (
   id TEXT PRIMARY KEY,
   dedup_key TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('job','news','technology','hackathon','course','open_source','business')),
+  category TEXT NOT NULL CHECK (category IN ('job','news','technology','hackathon','course','open_source','business','freelance')),
   title TEXT NOT NULL,
   organization TEXT,
   normalized_url TEXT NOT NULL UNIQUE,

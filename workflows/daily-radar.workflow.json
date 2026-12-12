@@ -20,7 +20,7 @@
     "nodes": [
       { "id": "trigger", "kind": "trigger", "mode": "schedule" },
       { "id": "atlas_plan", "kind": "agent", "agent": "<AGENT_ID_ATLAS>", "role": "Mission Planning" },
-      { "id": "scout", "kind": "agent", "agent": "<AGENT_ID_SCOUT>", "role": "Career Intelligence (parallel)" },
+      { "id": "scout", "kind": "agent", "agent": "<AGENT_ID_SCOUT>", "role": "Discover direct career and freelance URLs and run scripts/opportunity-pipeline.py with Jina Reader, cached decisions, and one Luna low triage batch at most" },
       { "id": "pulse", "kind": "agent", "agent": "<AGENT_ID_PULSE>", "role": "Tech Intelligence (parallel)" },
       { "id": "midas", "kind": "agent", "agent": "<AGENT_ID_MIDAS>", "role": "Business Intelligence (parallel)" },
       { "id": "forge", "kind": "agent", "agent": "<AGENT_ID_FORGE>", "role": "Growth Intelligence (parallel)" },

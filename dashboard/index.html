@@ -44,6 +44,7 @@
     <div class="brand">Opportunity Hunter v1.2</div>
     <button class="nav-btn active" onclick="go('overview',this)">Visão geral</button>
     <button class="nav-btn" onclick="go('career',this)">Carreira</button>
+    <button class="nav-btn" onclick="go('freelance',this)">Freelas</button>
     <button class="nav-btn" onclick="go('tech',this)">Tecnologia</button>
     <button class="nav-btn" onclick="go('business',this)">Negócios</button>
     <button class="nav-btn" onclick="go('growth',this)">Formação</button>
@@ -149,9 +150,21 @@
       page = p;
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
-      const titles = { overview:"Visão geral", career:"Carreira", tech:"Tecnologia", business:"Negócios", growth:"Formação", favorites:"Favoritos", history:"Histórico de Execuções", agents:"Agentes (Gemini)", settings:"Configurações" };
+      const titles = { overview:"Visão geral", career:"Carreira", freelance:"Freelas", tech:"Tecnologia", business:"Negócios", growth:"Formação", favorites:"Favoritos", history:"Histórico de Execuções", agents:"Agentes (Gemini)", settings:"Configurações" };
       document.getElementById("pageTitle").textContent = titles[p] || p;
       render();
+    }
+
+    function escapeHtml(value) {
+      const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+      return String(value ?? "").replace(/[&<>"']/g, character => entities[character]);
+    }
+
+    function sourceUrl(value) {
+      try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+      } catch { return null; }
     }
 
     function renderOppList(items) {
@@ -159,22 +172,29 @@
       if (!items.length) return '<div class="card meta">Nenhuma oportunidade encontrada.</div>';
       return items.map(o => {
         const f = normalizeItem(o.id, fb[o.id] || {});
+        const id = escapeHtml(o.id);
+        const url = sourceUrl(o.url);
+        const isFreelance = o.category === "freelance";
+        const summary = o.summary || o.description;
+        const applied = f.application_status === "applied";
         const scoreLabel = (o.personalized_score != null && o.personalized_score !== o.relevance_score)
           ? `${o.personalized_score} pts (obj: ${o.relevance_score})`
           : `${o.relevance_score ?? "—"} pts`;
         return `<div class="card">
           <div class="row">
-            <div><span class="badge">${o.category}</span> <strong>${o.title}</strong></div>
-            <div class="score">${scoreLabel}</div>
+            <div><span class="badge">${isFreelance ? "Freela" : escapeHtml(o.category)}</span> <strong>${escapeHtml(o.title)}</strong></div>
+            <div class="score">${escapeHtml(scoreLabel)}</div>
           </div>
-          <div class="meta">${o.organization || "—"} | ${o.discovered_at || "—"} | ${(o.technologies || []).join(", ")}</div>
-          <div class="meta"><a href="${o.url}" target="_blank" rel="noopener noreferrer">Abrir fonte original ↗</a></div>
+          <div class="meta">${escapeHtml(o.organization || "—")} | ${escapeHtml(o.discovered_at || "—")} | ${escapeHtml((o.technologies || []).join(", "))}</div>
+          ${isFreelance && summary ? `<p>${escapeHtml(summary)}</p>` : ""}
+          ${isFreelance && o.recommended_action ? `<p class="meta">${escapeHtml(o.recommended_action)}</p>` : ""}
+          ${url ? `<div class="meta"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Abrir fonte original ↗</a></div>` : ""}
           <div class="actions">
-            <button class="${f.is_favorite ? "on" : ""}" onclick="setFb('${o.id}',{is_favorite:${!f.is_favorite}})">${f.is_favorite ? "★ Favorito" : "☆ Favoritar"}</button>
-            <button class="${f.vote==='up' ? "on" : ""}" onclick="setFb('${o.id}',{vote:${f.vote==='up'?'null':"'up'"}})">👍 Relevante</button>
-            <button class="${f.vote==='down' ? "on" : ""}" onclick="setFb('${o.id}',{vote:${f.vote==='down'?'null':"'down'"}})">👎 Irrelevante</button>
-            <button class="${f.is_viewed ? "on" : ""}" onclick="setFb('${o.id}',{is_viewed:${!f.is_viewed}})">${f.is_viewed ? "👁 Visualizada" : "Marcar vista"}</button>
-            ${o.category === "job" ? `<button class="${f.application_status==='applied' ? "on" : ""}" onclick="setFb('${o.id}',{application_status:'${f.application_status==='applied'?'none':'applied'}'})">${f.application_status==='applied' ? "✓ Candidatura feita" : "Marcar candidatura"}</button>` : ""}
+            <button class="${f.is_favorite ? "on" : ""}" data-id="${id}" onclick="setFb(this.dataset.id,{is_favorite:${!f.is_favorite}})">${f.is_favorite ? "★ Favorito" : "☆ Favoritar"}</button>
+            <button class="${f.vote==='up' ? "on" : ""}" data-id="${id}" onclick="setFb(this.dataset.id,{vote:${f.vote==='up'?'null':"'up'"}})">👍 Relevante</button>
+            <button class="${f.vote==='down' ? "on" : ""}" data-id="${id}" onclick="setFb(this.dataset.id,{vote:${f.vote==='down'?'null':"'down'"}})">👎 Irrelevante</button>
+            <button class="${f.is_viewed ? "on" : ""}" data-id="${id}" onclick="setFb(this.dataset.id,{is_viewed:${!f.is_viewed}})">${f.is_viewed ? "👁 Visualizada" : "Marcar vista"}</button>
+            ${isFreelance || o.category === "job" ? `<button class="${applied ? "on" : ""}" data-id="${id}" onclick="setFb(this.dataset.id,{application_status:'${applied ? "none" : "applied"}'})">${isFreelance ? (applied ? "✓ Proposta enviada" : "Marcar proposta enviada") : (applied ? "✓ Candidatura feita" : "Marcar candidatura")}</button>` : ""}
           </div>
         </div>`;
       }).join("");
@@ -198,9 +218,9 @@
 
       if (page === "overview") {
         const favCount = opps.filter(o => fb[o.id]?.is_favorite).length;
-        const cats = {};
+        const cats = Object.create(null);
         opps.forEach(o => cats[o.category] = (cats[o.category] || 0) + 1);
-        const catBars = Object.entries(cats).map(([c,n]) => `<div style="margin:6px 0;"><span class="badge">${c}</span> ${"█".repeat(n)} <strong>${n}</strong></div>`).join("");
+        const catBars = Object.entries(cats).map(([c,n]) => `<div style="margin:6px 0;"><span class="badge">${c === "freelance" ? "Freela" : escapeHtml(c)}</span> ${"█".repeat(n)} <strong>${n}</strong></div>`).join("");
         el.innerHTML = `
           <div class="kpis">
             <div class="kpi"><div class="v">${opps.length}</div><div class="l">Oportunidades reais</div></div>
@@ -211,8 +231,8 @@
           <div class="card"><h3 style="margin-top:0;">Distribuição por Categoria</h3>${catBars}</div>
           <div class="bar"><input id="q" placeholder="Buscar em todas as oportunidades..." oninput="filterOverview()" style="flex:1;" /></div>
           <div id="ovList">${renderOppList(opps)}</div>`;
-      } else if (["career","tech","business","growth","favorites"].includes(page)) {
-        const map = { career:["job"], tech:["news","technology"], business:["business"], growth:["hackathon","course","open_source"] };
+      } else if (["career","freelance","tech","business","growth","favorites"].includes(page)) {
+        const map = { career:["job"], freelance:["freelance"], tech:["news","technology"], business:["business"], growth:["hackathon","course","open_source"] };
         const filtered = page === "favorites" ? opps.filter(o => fb[o.id]?.is_favorite) : opps.filter(o => map[page].includes(o.category));
         el.innerHTML = renderOppList(filtered);
       } else if (page === "history") {

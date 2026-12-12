@@ -16,7 +16,7 @@
   "topology": {
     "nodes": [
       { "id": "trigger", "kind": "trigger", "mode": "schedule" },
-      { "id": "nexus_weekly_sql", "kind": "agent", "agent": "<AGENT_ID_NEXUS>", "role": "Historical SQLite Aggregation (is_test = 0, last 7 days)" },
+      { "id": "nexus_weekly_sql", "kind": "agent", "agent": "<AGENT_ID_NEXUS>", "role": "Historical SQLite Aggregation including Freelance Projects (is_test = 0, last 7 days)" },
       { "id": "atlas_weekly_report", "kind": "agent", "agent": "<AGENT_ID_ATLAS>", "role": "8-Section Strategic Weekly Report & Persistence" },
       { "id": "channel_post", "kind": "output", "target": "chat-channel", "channelId": "<OPENBOT_CHANNEL_ID>" },
       { "id": "notify", "kind": "output", "target": "notify" }

@@ -10,7 +10,7 @@
 
 **Opportunity Hunter** is a local-first, multi-agent intelligence platform built on top of [OpenBot](https://openbot.ai) (external runtime dependency). Six specialized AI agents collaborate in a parallel workflow to discover, verify, deduplicate, score, audit, and persist high-signal opportunities across four domains:
 
-1. **Career** (internships and junior engineering roles)
+1. **Career** (internships, junior engineering roles, and paid freelance projects)
 2. **Technology** (official stack releases and AI/agent ecosystem news)
 3. **Business** (public market pain points and solo-dev SaaS opportunities)
 4. **Growth** (hackathons, free certifications, and high-leverage open-source projects)
@@ -85,7 +85,7 @@ sequenceDiagram
 | Agent | Domain | Core Responsibilities | Skills |
 | :--- | :--- | :--- | :--- |
 | **Atlas** | Supervisor | Mission planning, guardrail auditing, error supervision, 10-section executive report | `source-verification`, `opportunity-scoring`, `data-validation`, `error-recovery` |
-| **Scout** | Career Intelligence | Open internships & junior roles across diverse job boards | `source-verification`, `error-recovery` |
+| **Scout** | Career and Freelance Intelligence | Open internships, junior roles, and paid freelance projects across job boards, marketplaces, and other accessible sources | `source-verification`, `error-recovery` |
 | **Pulse** | Tech Intelligence | Official stack releases & AI/agent ecosystem news (last 7 days) | `source-verification` |
 | **Midas** | Business Intelligence | Public market pain points, solo-dev SaaS fit, evidence vs. hypothesis | `source-verification` |
 | **Forge** | Growth Intelligence | Hackathons, free certifications, open-source repositories | `source-verification` |
@@ -120,14 +120,31 @@ Full DDL is available in [database/schema.sql](database/schema.sql) and [databas
 4. **Configure preferences** in `oh_user_preferences` (profile, stack, location, minimum score).
 5. **Import workflows** from `workflows/daily-radar.workflow.json` and `workflows/weekly-report.workflow.json`, replacing all `<AGENT_ID_*>`, `<OPENBOT_CHANNEL_ID>`, `<OPENBOT_SHARED_DIR>`, and `<YOUR_TIMEZONE>` placeholders.
 
+For an existing database, take a SQLite backup and run `python database/migrations/002_freelance_category.py PATH_TO_DATABASE` before enabling freelance collection. Refresh the installed agent prompts, scoring skill, and workflow steps with the updated instructions.
+
 ## Usage
 
 - **Daily Radar:** Runs automatically at `08:00` (or manually on demand), updating `dashboard/dashboard-data.js` and posting reports when new opportunities are found.
+- **Freelance projects:** Scout searches in Portuguese and English across accessible marketplaces, job boards, company sites, and communities. It prioritizes Brazilian clients and short, well-scoped projects while including viable international clients and broader project types. Leads of any budget, including undisclosed budgets, can appear in the daily report and the **Freelas** dashboard tab. Each result includes a verified posting and the next step to apply.
 - **Weekly Report:** Aggregates the last 7 days directly from SQLite (`is_test = 0`) every Sunday at `18:00`.
 - **Feedback Sync (Validated JSON):**
   1. Mark favorites, votes, or applications in `dashboard/index.html`.
   2. Click **Exportar Feedback (JSON)** to download `oh-feedback-export.json`.
   3. Validate with `scripts/validate-feedback-json.ps1` and upsert into `oh_feedback` using parameterized SQL (`?` placeholders).
+
+### Listing and Proposal Pipeline
+
+Deploy `scripts/opportunity-pipeline.py` to the OpenBot shared project folder. The Scout step needs Python 3.10+ and a signed-in Codex CLI on `PATH`. Scout discovers up to 16 public listing URLs. Jina Reader converts the ads to Markdown. The pipeline reuses recent approvals and rejections while their content is unchanged, and makes at most one GPT-6 Luna (`low`) call per run for the remaining ads. It reports `model_calls`, `cache_hits`, and collection or triage failures. The triage cache sits beside the local output.
+
+```powershell
+python .\scripts\opportunity-pipeline.py --input .\listing-urls.json --output .\reports\opportunity-pipeline\manual.json
+```
+
+Use a JSON array of direct URLs such as `["https://example.com/project"]` and create the output directory before running. Use `career_results` in Nexus. When you choose an approved listing, pass its URL and the triage report to GPT-6.1 Terra (`medium`) to assess fit and draft one proposal locally. Keep reports and drafts under the ignored `reports/` directory.
+
+```powershell
+python .\scripts\opportunity-pipeline.py --draft-from .\reports\opportunity-pipeline\manual.json --listing 'https://example.com/project' --output .\reports\opportunity-pipeline\proposal.json
+```
 
 ## AI Engineering Concepts Applied
 
@@ -142,6 +159,8 @@ Run the reproducible validation suite:
 
 ```powershell
 .\tests\test-feedback-validation.ps1
+.\tests\test-opportunity-pipeline.ps1
+python .\tests\test-freelance-migration.py
 ```
 
 Verified behaviors in v1.2:
